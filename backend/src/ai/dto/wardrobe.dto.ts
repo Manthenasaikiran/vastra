@@ -1,0 +1,2 @@
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+export class WardrobeDto { @IsString() @MaxLength(120) name!: string; @IsString() @MaxLength(60) category!: string; @IsOptional() @IsString() @MaxLength(60) color?: string; @IsOptional() @IsString() @MaxLength(100) brand?: string; @IsOptional() @IsString() @MaxLength(30) size?: string; @IsOptional() @IsString() @MaxLength(1000) imageUrl?: string; @IsOptional() @IsString() @MaxLength(500) notes?: string; @IsOptional() @IsBoolean() isFavorite?: boolean; }

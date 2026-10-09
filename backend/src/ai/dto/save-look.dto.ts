@@ -1,0 +1,2 @@
+import { IsArray, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+export class SaveLookDto { @IsString() @MaxLength(160) title!: string; @IsOptional() @IsString() @MaxLength(80) occasion?: string; @IsOptional() @IsString() @MaxLength(500) description?: string; @IsOptional() @IsArray() @IsInt({ each: true }) @Min(1, { each: true }) productIds?: number[]; @IsOptional() @IsArray() @IsInt({ each: true }) @Min(1, { each: true }) wardrobeIds?: number[]; @IsOptional() @IsString() @MaxLength(1000) imageUrl?: string; }

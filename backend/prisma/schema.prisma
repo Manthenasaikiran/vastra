@@ -1,0 +1,770 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  Int        @id @default(autoincrement())
+  name                String
+  email               String?    @unique
+  password            String?
+  createdAt           DateTime   @default(now())
+  isVerified          Boolean    @default(false)
+  mobile              String?    @unique
+  role                UserRole   @default(CUSTOMER)
+  cart                Cart[]
+  orders              Order[]
+  products            Product[]
+  wishlist            Wishlist[]
+  addresses           Address[]
+  couponRedemptions   CouponRedemption[]
+  auditLogs           AuditLog[]
+  inventoryTransactions InventoryTransaction[]
+  returnRequests      ReturnRequest[]
+  deliveryPartner     DeliveryPartner?
+  assignedDeliveries  DeliveryAssignment[] @relation("AssignedBy")
+  trackingEvents      DeliveryTrackingEvent[]
+  notifications       Notification[]
+  styleProfile         StyleProfile?
+  wardrobeItems        WardrobeItem[]
+  savedLooks           SavedLook[]
+  styleInteractions    StyleInteraction[]
+  socialPosts          SocialPost[]
+  socialLikes          SocialLike[]
+  socialComments       SocialComment[]
+  following            SocialFollow[] @relation("Following")
+  followers            SocialFollow[] @relation("Followers")
+  creatorProfile       CreatorProfile?
+  loyaltyAccount       LoyaltyAccount?
+  loyaltyTransactions  LoyaltyTransaction[]
+  referralsSent        LoyaltyReferral[] @relation("ReferralSender")
+  referralsReceived    LoyaltyReferral[] @relation("ReferralReceiver")
+  intelligenceEvents   IntelligenceEvent[]
+  fashionContexts      FashionContext[]
+
+  @@map("users")
+}
+
+model Otp {
+  id        Int      @id @default(autoincrement())
+  mobile    String
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([mobile])
+  @@map("otps")
+}
+
+model Product {
+  id          Int         @id @default(autoincrement())
+  name        String
+  description String
+  price       Float
+  brand       String
+  stock       Int
+  imageUrl    String?
+  createdAt   DateTime    @default(now())
+  userId      Int
+  slug        String?     @unique
+  categoryId  Int?
+  audience    String?     @default("UNISEX")
+  isActive    Boolean     @default(true)
+  category    Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants    ProductVariant[]
+  images      ProductImage[]
+  cartItems   Cart[]
+  orderItems  OrderItem[]
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wishlist    Wishlist[]
+  styleInteractions StyleInteraction[]
+  intelligenceEvents IntelligenceEvent[]
+
+  @@index([categoryId, isActive])
+  @@index([brand, isActive])
+  @@map("products")
+}
+
+model Cart {
+  id        Int      @id @default(autoincrement())
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  userId    Int
+  productId Int
+  variantId Int?
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, productId, variantId])
+  @@index([variantId])
+  @@map("cart")
+}
+
+model Wishlist {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  userId    Int
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("wishlist")
+}
+
+model DeliveryPartner {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @unique
+  partnerCode       String   @unique
+  status            DeliveryPartnerStatus @default(ACTIVE)
+  vehicleType       String?
+  vehicleNumber     String?
+  licenseNumber     String?
+  isAvailable       Boolean  @default(false)
+  currentLatitude   Decimal? @db.Decimal(10, 7)
+  currentLongitude  Decimal? @db.Decimal(10, 7)
+  lastLocationAt    DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments       DeliveryAssignment[] @relation("DeliveryPartnerAssignments")
+
+  @@index([status, isAvailable])
+  @@map("delivery_partners")
+}
+
+model DeliveryAssignment {
+  id                  Int      @id @default(autoincrement())
+  orderId             Int      @unique
+  deliveryPartnerId   Int
+  assignedById        Int
+  status              DeliveryStatus @default(ASSIGNED)
+  assignedAt          DateTime @default(now())
+  acceptedAt          DateTime?
+  pickedUpAt          DateTime?
+  outForDeliveryAt    DateTime?
+  deliveredAt         DateTime?
+  failedAt            DateTime?
+  cancelledAt         DateTime?
+  failureReason       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  deliveryPartner     DeliveryPartner @relation("DeliveryPartnerAssignments", fields: [deliveryPartnerId], references: [id], onDelete: Restrict)
+  assignedBy          User     @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  trackingEvents      DeliveryTrackingEvent[]
+
+  @@index([deliveryPartnerId, status])
+  @@index([assignedById])
+  @@map("delivery_assignments")
+}
+
+model DeliveryTrackingEvent {
+  id                    Int      @id @default(autoincrement())
+  deliveryAssignmentId  Int
+  status                DeliveryStatus
+  latitude              Decimal? @db.Decimal(10, 7)
+  longitude             Decimal? @db.Decimal(10, 7)
+  note                  String?
+  createdById           Int
+  createdAt             DateTime @default(now())
+  deliveryAssignment   DeliveryAssignment @relation(fields: [deliveryAssignmentId], references: [id], onDelete: Cascade)
+  createdBy             User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([deliveryAssignmentId, createdAt])
+  @@map("delivery_tracking_events")
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  totalAmount Float
+  totalAmountPaise Int
+  subtotalPaise    Int?
+  discountPaise    Int?
+  shippingPaise    Int?
+  taxPaise         Int?
+  orderNumber      String? @unique
+  shippingAddressId Int?
+  billingAddressId  Int?
+  couponId          Int?
+  status      String      @default("PENDING")
+  createdAt   DateTime    @default(now())
+  userId      Int
+  orderItems  OrderItem[]
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment     Payment?
+  shippingAddress Address? @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id], onDelete: SetNull)
+  billingAddress  Address? @relation("OrderBillingAddress", fields: [billingAddressId], references: [id], onDelete: SetNull)
+  coupon          Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  deliveryAssignment DeliveryAssignment?
+  returnRequests     ReturnRequest[]
+  refunds            Refund[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  quantity  Int
+  price     Float
+  pricePaise Int
+  orderId   Int
+  productId Int
+  variantId Int?
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([variantId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                Int      @id @default(autoincrement())
+  razorpayOrderId   String   @unique
+  razorpayPaymentId String?  @unique
+  amount            Float
+  amountPaise       Int
+  webhookEventId    String?  @unique
+  status            String   @default("PENDING")
+  createdAt         DateTime @default(now())
+  orderId           Int      @unique
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Category {
+  id          Int        @id @default(autoincrement())
+  name        String
+  slug        String     @unique
+  parentId    Int?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+  products    Product[]
+
+  @@index([parentId, isActive])
+  @@map("categories")
+}
+
+model ProductVariant {
+  id                  Int      @id @default(autoincrement())
+  productId           Int
+  sku                 String   @unique
+  size                String?
+  color               String?
+  colorCode           String?
+  pricePaise          Int
+  compareAtPricePaise Int?
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  product             Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory           Inventory?
+  cartItems           Cart[]
+  orderItems         OrderItem[]
+
+  @@index([productId, isActive])
+  @@index([size, color])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  url        String
+  altText    String?
+  sortOrder  Int      @default(0)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+model Inventory {
+  id             Int      @id @default(autoincrement())
+  variantId      Int      @unique
+  quantity       Int      @default(0)
+  reservedQty    Int      @default(0)
+  reorderLevel   Int      @default(0)
+  updatedAt      DateTime @updatedAt
+  variant        ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  transactions   InventoryTransaction[]
+
+  @@map("inventory")
+}
+
+model InventoryTransaction {
+  id            Int      @id @default(autoincrement())
+  inventoryId   Int
+  changeQty     Int
+  reason        String
+  referenceType String?
+  referenceId   String?
+  createdById   Int?
+  createdAt     DateTime @default(now())
+  inventory     Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  createdBy     User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([inventoryId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("inventory_transactions")
+}
+
+model Address {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  fullName     String
+  phone        String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  postalCode   String
+  country      String   @default("India")
+  landmark     String?
+  type         AddressType @default(HOME)
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shippingOrders Order[] @relation("OrderShippingAddress")
+  billingOrders  Order[] @relation("OrderBillingAddress")
+
+  @@index([userId, isDefault])
+  @@map("addresses")
+}
+
+model Coupon {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  description    String?
+  discountType   DiscountType
+  discountValue  Int
+  minOrderPaise  Int?
+  maxDiscountPaise Int?
+  usageLimit     Int?
+  usedCount      Int      @default(0)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  orders         Order[]
+  redemptions    CouponRedemption[]
+
+  @@index([isActive, expiresAt])
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  id             Int      @id @default(autoincrement())
+  couponId       Int
+  userId         Int
+  orderId        Int?
+  discountPaise  Int
+  createdAt      DateTime @default(now())
+  coupon         Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId, orderId])
+  @@index([userId, createdAt])
+  @@map("coupon_redemptions")
+}
+
+model ReturnRequest {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  userId      Int
+  status      ReturnStatus @default(REQUESTED)
+  reason      String
+  details     String?
+  requestedAt DateTime @default(now())
+  approvedAt  DateTime?
+  rejectedAt  DateTime?
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refunds     Refund[]
+
+  @@index([orderId, status])
+  @@index([userId, createdAt])
+  @@map("return_requests")
+}
+
+model Refund {
+  id              Int      @id @default(autoincrement())
+  orderId         Int
+  returnRequestId Int?
+  amountPaise     Int
+  status          RefundStatus @default(PENDING)
+  providerRef     String? @unique
+  reason          String?
+  processedAt     DateTime?
+  createdAt       DateTime @default(now())
+  order           Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  returnRequest   ReturnRequest? @relation(fields: [returnRequestId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, status])
+  @@map("refunds")
+}
+
+model Notification {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  type       String
+  title      String
+  message    String
+  data       Json?
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  actor      User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+model StyleProfile {
+  id               Int      @id @default(autoincrement())
+  userId           Int      @unique
+  preferredStyles  String[] @default([])
+  preferredColors  String[] @default([])
+  preferredFits    String[] @default([])
+  favoriteOccasions String[] @default([])
+  budgetMinPaise   Int?
+  budgetMaxPaise   Int?
+  sizeNotes        String?
+  updatedAt        DateTime @updatedAt
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("style_profiles")
+}
+
+model WardrobeItem {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  name        String
+  category    String
+  color       String?
+  brand       String?
+  size        String?
+  imageUrl    String?
+  notes       String?
+  isFavorite  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+  @@map("wardrobe_items")
+}
+
+model StyleInteraction {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  action    String
+  context   String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action, createdAt])
+  @@index([productId, action, createdAt])
+  @@map("style_interactions")
+}
+
+model SavedLook {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  title       String
+  occasion    String?
+  description String?
+  productIds  Int[]    @default([])
+  wardrobeIds Int[]    @default([])
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("saved_looks")
+}
+
+model SocialPost {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  title       String
+  caption     String?
+  imageUrl    String?
+  occasion    String?
+  productIds  Int[]    @default([])
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes       SocialLike[]
+  comments    SocialComment[]
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("social_posts")
+}
+
+model SocialLike {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  createdAt DateTime @default(now())
+  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([postId, createdAt])
+  @@map("social_likes")
+}
+
+model SocialComment {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  body      String
+  createdAt DateTime @default(now())
+  post      SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("social_comments")
+}
+
+model SocialFollow {
+  id          Int      @id @default(autoincrement())
+  followerId  Int
+  followingId Int
+  createdAt   DateTime @default(now())
+  follower    User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@map("social_follows")
+}
+
+model CreatorProfile {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  handle         String   @unique
+  bio            String?
+  niche          String?
+  commissionRate Float    @default(0.10)
+  verified       Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collections    CreatorCollection[] @relation("CreatorCollections")
+  clicks         CreatorClick[]
+  commissions    CreatorCommission[]
+
+  @@index([isActive, verified])
+  @@map("creator_profiles")
+}
+
+model CreatorCollection {
+  id          Int      @id @default(autoincrement())
+  creatorId   Int
+  title       String
+  description String?
+  imageUrl    String?
+  productIds  Int[]    @default([])
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  creator     CreatorProfile @relation("CreatorCollections", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, createdAt])
+  @@map("creator_collections")
+}
+
+model CreatorClick {
+  id           Int      @id @default(autoincrement())
+  creatorId    Int
+  postId       Int?
+  collectionId Int?
+  referralCode String   @unique
+  createdAt    DateTime @default(now())
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, createdAt])
+  @@map("creator_clicks")
+}
+
+model CreatorCommission {
+  id                Int      @id @default(autoincrement())
+  creatorId         Int
+  orderId           Int?
+  sourcePostId      Int?
+  sourceCollectionId Int?
+  referralCode      String?
+  grossAmountPaise  Int
+  commissionPaise   Int
+  status            String   @default("PENDING")
+  createdAt         DateTime @default(now())
+  paidAt            DateTime?
+  creator           CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId, status, createdAt])
+  @@map("creator_commissions")
+}
+
+model IntelligenceEvent {
+  id        BigInt   @id @default(autoincrement())
+  userId    Int
+  type      String
+  productId Int?
+  sessionId String?
+  context   String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, type, createdAt])
+  @@index([productId, createdAt])
+  @@map("intelligence_events")
+}
+
+model FashionContext {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  occasion    String?
+  weather     String?
+  temperature Float?
+  city        String?
+  budget      Int?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+  @@map("fashion_contexts")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+  DELIVERY_PARTNER
+}
+
+enum DeliveryPartnerStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum AddressType {
+  HOME
+  WORK
+  OTHER
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PICKED_UP
+  COMPLETED
+  CANCELLED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum DeliveryStatus {
+  ASSIGNED
+  ACCEPTED
+  PICKED_UP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+model LoyaltyAccount {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique
+  balancePoints   Int      @default(0)
+  redeemedPoints  Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  points    Int
+  type      String
+  note      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+model LoyaltyReferral {
+  id          Int      @id @default(autoincrement())
+  referrerId  Int
+  referredId  Int?
+  code        String   @unique
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+  referrer    User     @relation("ReferralSender", fields: [referrerId], references: [id], onDelete: Cascade)
+  referred    User?    @relation("ReferralReceiver", fields: [referredId], references: [id], onDelete: SetNull)
+  @@index([referrerId, status])
+  @@map("loyalty_referrals")
+}
+

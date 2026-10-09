@@ -1,0 +1,8 @@
+CREATE TABLE "loyalty_accounts" ("id" SERIAL PRIMARY KEY,"userId" INTEGER NOT NULL UNIQUE,"balancePoints" INTEGER NOT NULL DEFAULT 0,"redeemedPoints" INTEGER NOT NULL DEFAULT 0,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "loyalty_transactions" ("id" SERIAL PRIMARY KEY,"userId" INTEGER NOT NULL,"points" INTEGER NOT NULL,"type" TEXT NOT NULL,"note" TEXT,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "loyalty_referrals" ("id" SERIAL PRIMARY KEY,"referrerId" INTEGER NOT NULL,"referredId" INTEGER,"code" TEXT NOT NULL UNIQUE,"status" TEXT NOT NULL DEFAULT 'PENDING',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"completedAt" TIMESTAMP(3));
+CREATE INDEX "loyalty_transactions_userId_createdAt_idx" ON "loyalty_transactions"("userId","createdAt"); CREATE INDEX "loyalty_referrals_referrerId_status_idx" ON "loyalty_referrals"("referrerId","status");
+ALTER TABLE "loyalty_accounts" ADD CONSTRAINT "loyalty_accounts_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "loyalty_transactions" ADD CONSTRAINT "loyalty_transactions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "loyalty_referrals" ADD CONSTRAINT "loyalty_referrals_referrerId_fkey" FOREIGN KEY ("referrerId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "loyalty_referrals" ADD CONSTRAINT "loyalty_referrals_referredId_fkey" FOREIGN KEY ("referredId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
